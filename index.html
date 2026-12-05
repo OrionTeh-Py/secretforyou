@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>webjun</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #000; color: white; overflow: hidden; height: 100vh; }
+
+        #bg-video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; filter: contrast(1.1) saturate(1.2); transition: opacity 1s ease; }
+        .vignette { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, rgba(0,0,0,0) 30%, rgba(0,0,0,0.8) 100%); z-index: 2; }
+        #blackout { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #000; z-index: 5; opacity: 0; pointer-events: none; transition: opacity 2s ease-in-out; }
+        
+        .content { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; transition: opacity 1s ease; }
+        
+        .main-title {
+            font-size: 80px; color: #fff; margin-bottom: 5px;
+            text-shadow: 0 0 20px rgba(0, 150, 255, 0.8), 0 0 40px rgba(0, 150, 255, 0.4);
+            cursor: pointer; transition: transform 0.2s, color 0.2s;
+            user-select: none; z-index: 15;
+        }
+        .main-title:active { transform: scale(0.9); }
+
+        .hint-text {
+            font-size: 14px; color: #87CEFA; margin-bottom: 40px;
+            letter-spacing: 1px; opacity: 0.7;
+            animation: pulseHint 2s infinite alternate;
+        }
+        @keyframes pulseHint { from { opacity: 0.4; } to { opacity: 1; } }
+
+        button#start-btn { 
+            position: relative; padding: 18px 60px; font-size: 20px; font-weight: 300;
+            letter-spacing: 2px; background: rgba(0, 20, 50, 0.3);
+            border: 2px solid rgba(0, 150, 255, 0.8); color: #fff;
+            border-radius: 40px; cursor: pointer; backdrop-filter: blur(10px);
+            transition: all 0.3s ease; animation: pulseBtn 2s infinite; z-index: 15;
+        }
+        @keyframes pulseBtn {
+            0% { box-shadow: 0 0 0 0 rgba(0, 150, 255, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(0, 150, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 150, 255, 0); }
+        }
+        button#start-btn:hover, button#start-btn:active { 
+            transform: scale(1.05); background: rgba(0, 150, 255, 0.6);
+            box-shadow: 0 0 30px rgba(0, 200, 255, 1); 
+        }
+
+        #petal-canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 3; pointer-events: none; transition: opacity 1s ease;
+        }
+
+        #back-btn {
+            position: absolute; top: 20px; left: 20px; width: 45px; height: 45px;
+            border-radius: 50%; background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2); backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px); display: flex; justify-content: center;
+            align-items: center; color: white; font-size: 24px; cursor: pointer;
+            z-index: 100; opacity: 0; pointer-events: none; transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        #back-btn.show { opacity: 1; pointer-events: all; }
+        #back-btn:hover { background: rgba(255, 255, 255, 0.2); transform: scale(1.05); }
+        #back-btn:active { transform: scale(0.95); }
+
+        #song-menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 20; opacity: 0; pointer-events: none; background: #000;
+            transition: opacity 1.5s ease; overflow: hidden;
+        }
+        #song-menu.active { opacity: 1; pointer-events: all; }
+
+        .orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.5; animation: floatOrb 12s infinite alternate ease-in-out; z-index: -1; }
+        .orb-1 { width: 300px; height: 300px; background: #00BFFF; top: -50px; left: -50px; animation-duration: 15s; }
+        .orb-2 { width: 400px; height: 400px; background: #8A2BE2; bottom: -100px; right: -100px; animation-duration: 18s; animation-delay: -5s; }
+        .orb-3 { width: 250px; height: 250px; background: #FF1493; top: 40%; left: 60%; animation-duration: 20s; animation-delay: -10s; opacity: 0.3; }
+
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(50px, 100px) scale(1.2); }
+            100% { transform: translate(-50px, -50px) scale(0.8); }
+        }
+
+        .menu-title {
+            font-size: 22px; font-weight: 300; color: #87CEFA; text-align: center;
+            margin-bottom: 30px; letter-spacing: 1px; padding: 0 20px;
+            opacity: 0; transform: translateY(20px); position: relative; z-index: 1;
+        }
+        #song-menu.active .menu-title { animation: slideUp 1s ease 0.3s forwards; }
+        .menu-title span { display: block; font-size: 14px; margin-top: 10px; color: #b0c4de; }
+        
+        .songs-grid { display: flex; flex-direction: column; gap: 20px; width: 85%; max-width: 320px; align-items: center; position: relative; z-index: 1; }
+        .song-card {
+            position: relative; width: 100%; border-radius: 20px; overflow: hidden;
+            cursor: pointer; border: 2px solid transparent; background: rgba(10, 20, 40, 0.6);
+            opacity: 0; transform: translateY(40px);
+            transition: border-color 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease;
+            display: flex; flex-direction: column; align-items: center;
+            padding-bottom: 10px; backdrop-filter: blur(10px);
+        }
+        #song-menu.active .song-card:nth-child(1) { animation: slideUp 0.8s ease 0.6s forwards; }
+        #song-menu.active .song-card:nth-child(2) { animation: slideUp 0.8s ease 0.9s forwards; }
+        #song-menu.active .song-card:nth-child(3) { animation: slideUp 0.8s ease 1.2s forwards; }
+        .song-card img { width: 100%; height: 110px; object-fit: cover; opacity: 0.8; transition: opacity 0.3s ease; }
+        .song-card p { margin-top: 10px; font-size: 16px; font-weight: 500; color: #e0f0ff; letter-spacing: 1px; }
+        .song-card.selected { border-color: #00BFFF; box-shadow: 0 0 20px rgba(0, 191, 255, 0.6), inset 0 0 15px rgba(0, 191, 255, 0.3); transform: scale(1.02); }
+        .song-card.selected img { opacity: 1; }
+        
+        #listen-btn-container {
+            position: absolute; bottom: 40px; width: 100%; display: flex; justify-content: center;
+            transform: translateY(100px); opacity: 0; transition: transform 0.6s ease, opacity 0.6s ease;
+            pointer-events: none; z-index: 2;
+        }
+        #listen-btn-container.show { transform: translateY(0); opacity: 1; pointer-events: all; }
+        #listen-btn {
+            padding: 15px 60px; font-size: 18px; letter-spacing: 1px;
+            background: rgba(0, 150, 255, 0.2); border: 1px solid #00BFFF; color: #fff;
+            border-radius: 30px; cursor: pointer; backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(0, 191, 255, 0.4); transition: all 0.3s ease;
+        }
+        #listen-btn:active { transform: scale(0.95); background: rgba(0, 191, 255, 0.5); }
+
+        #player-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 30; opacity: 0; pointer-events: none; transition: opacity 1.5s ease;
+            display: flex; flex-direction: column; background: #000;
+        }
+        #player-screen.active { opacity: 1; pointer-events: all; }
+
+        .song-bg-video {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; z-index: 31; opacity: 0; pointer-events: none;
+            transition: opacity 1.5s ease; filter: brightness(0.6) contrast(1.1);
+        }
+        .song-bg-video.active { opacity: 1; }
+        
+        .player-content { display: flex; flex-direction: row; height: 100%; padding-bottom: 50px; z-index: 32; }
+        .player-left { width: 45%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 20px; }
+        .player-left img { width: 100%; max-width: 200px; border-radius: 15px; border: 2px solid rgba(255,255,255,0.2); box-shadow: 0 0 30px rgba(0, 0, 0, 0.5); animation: coverPulse 3s infinite alternate; }
+        .player-left p { font-size: 18px; color: #fff; text-align: center; font-weight: 500; letter-spacing: 1px; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        
+        #stop-btn {
+            margin-top: 10px; width: 60px; height: 60px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; gap: 6px;
+            background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3);
+            cursor: pointer; transition: all 0.3s ease; backdrop-filter: blur(5px);
+        }
+        #stop-btn:hover { background: rgba(255, 0, 0, 0.4); border-color: #ff4444; }
+        #stop-btn:active { transform: scale(0.9); }
+        #stop-btn::before, #stop-btn::after { content: ''; width: 6px; height: 20px; background: white; border-radius: 3px; }
+        
+        .player-right { width: 55%; display: flex; align-items: center; justify-content: center; padding: 20px 40px 20px 0; overflow-y: auto; }
+
+        .lyrics-box {
+            background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px); border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 30px; padding: 30px 40px; width: 100%; max-width: 500px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5); position: relative;
+        }
+
+        #lyrics-text {
+            font-size: 28px; line-height: 1.4; font-weight: 600; color: #fff;
+            text-align: center; text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            transition: opacity 0.4s ease; white-space: pre-wrap;
+            min-height: 120px; margin-bottom: 20px;
+        }
+
+        #wave-canvas { width: 100%; height: 40px; margin-bottom: 15px; opacity: 0.8; }
+
+        .progress-container { width: 100%; display: flex; align-items: center; gap: 10px; }
+        .time-display { font-size: 12px; color: #b0c4de; font-family: monospace; min-width: 35px; text-align: center; }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; cursor: pointer; }
+        input[type=range]:focus { outline: none; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 6px; background: rgba(255, 255, 255, 0.15); border-radius: 3px; backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.1); }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #00BFFF; margin-top: -6px; box-shadow: 0 0 15px #00BFFF, 0 0 5px #fff inset; transition: transform 0.1s; }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        input[type=range]::-moz-range-track { width: 100%; height: 6px; background: rgba(255, 255, 255, 0.15); border-radius: 3px; border: 1px solid rgba(255,255,255,0.1); }
+        input[type=range]::-moz-range-thumb { height: 16px; width: 16px; border-radius: 50%; background: #00BFFF; border: none; box-shadow: 0 0 15px #00BFFF; }
+
+        @keyframes slideUp { to { opacity: 1; transform: translateY(0); } }
+        @keyframes coverPulse { from { transform: scale(1); box-shadow: 0 0 20px rgba(0,0,0,0.5); } to { transform: scale(1.02); box-shadow: 0 0 40px rgba(255,255,255,0.2); } }
+
+        @media (max-width: 768px) {
+            .main-title { font-size: 60px; }
+            .player-content { flex-direction: column; padding-bottom: 20px; padding-top: 20px; }
+            .player-left { width: 100%; padding: 10px; gap: 15px; }
+            .player-left img { max-width: 120px; }
+            .player-left p { font-size: 16px; }
+            #stop-btn { width: 50px; height: 50px; }
+            .player-right { width: 100%; padding: 10px 20px; align-items: center; overflow-y: auto; }
+            .lyrics-box { padding: 20px; border-radius: 20px; }
+            #lyrics-text { font-size: 18px; min-height: 80px; }
+            #wave-canvas { height: 30px; }
+            #song-menu { justify-content: flex-start; padding-top: 50px; overflow-y: auto; }
+            .songs-grid { margin-bottom: 100px; }
+            #listen-btn-container { position: fixed; bottom: 30px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="back-btn">←</div>
+
+    <video id="bg-video" autoplay loop muted playsinline preload="auto">
+        <source src="tartaletka977_2026-12-05-20-11-18_1796490678746.mp4" type="video/mp4">
+    </video>
+    <div class="vignette"></div>
+    <div id="blackout"></div>
+    
+    <div class="content" id="main-content">
+        <div class="main-title" id="secret-text">^^</div>
+        <div class="hint-text" id="hint">нажми на смайл</div>
+        <button id="start-btn">Открыть</button>
+    </div>
+    
+    <canvas id="petal-canvas"></canvas>
+
+    <div id="song-menu">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+
+        <div class="menu-title">
+            Выбери песню 🌸
+            <span>Какую бы ты хотела послушать сейчас?</span>
+        </div>
+        <div class="songs-grid">
+            <div class="song-card" onclick="selectSong(this, 1)">
+                <img src="cover2.jpg" alt="ocean eyes"><p>ocean eyes</p>
+            </div>
+            <div class="song-card" onclick="selectSong(this, 2)">
+                <img src="cover1.jpg" alt="BITTERSUITE"><p>BITTERSUITE</p>
+            </div>
+            <div class="song-card" onclick="selectSong(this, 3)">
+                <img src="cover1.jpg" alt="L'AMOUR DE MA VIE"><p>L'AMOUR DE MA VIE</p>
+            </div>
+        </div>
+        <div id="listen-btn-container">
+            <button id="listen-btn">Слушать</button>
+        </div>
+    </div>
+
+    <div id="player-screen">
+        <video id="vid1" class="song-bg-video" loop muted playsinline>
+            <source src="yearboyl_2026-12-05-22-53-59_1796500439636.mp4" type="video/mp4">
+        </video>
+        <video id="vid2" class="song-bg-video" loop muted playsinline>
+            <source src="tokyorider__2026-12-05-22-54-58_1796500498561.mp4" type="video/mp4">
+        </video>
+        <video id="vid3" class="song-bg-video" loop muted playsinline>
+            <source src="your_human_honey_2026-12-05-22-55-33_1796500533234.mp4" type="video/mp4">
+        </video>
+
+        <div class="player-content">
+            <div class="player-left">
+                <img id="player-cover" src="" alt="Cover">
+                <p id="player-title">Название</p>
+                <button id="stop-btn" title="Пауза"></button>
+            </div>
+            <div class="player-right">
+                <div class="lyrics-box">
+                    <div id="lyrics-text"></div>
+                    <canvas id="wave-canvas"></canvas>
+                    <div class="progress-container">
+                        <span class="time-display" id="current-time">0:00</span>
+                        <input type="range" id="progress-bar" value="0" min="0" max="100" step="0.1">
+                        <span class="time-display" id="duration-time">0:00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const petalCanvas = document.getElementById('petal-canvas');
+        const petalCtx = petalCanvas.getContext('2d');
+        const secretText = document.getElementById('secret-text');
+        const hintText = document.getElementById('hint');
+        let petals = [];
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        function resizePetalCanvas() {
+            petalCanvas.width = window.innerWidth;
+            petalCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizePetalCanvas);
+        resizePetalCanvas();
+
+        window.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+        window.addEventListener('touchmove', (e) => { 
+            if (e.touches.length > 0) { mouseX = e.touches[0].clientX; mouseY = e.touches[0].clientY; }
+        }, { passive: true });
+
+        class Petal {
+            constructor() {
+                this.x = Math.random() * petalCanvas.width;
+                this.y = Math.random() * -petalCanvas.height;
+                this.size = Math.random() * 8 + 4;
+                this.speedY = Math.random() * 1 + 0.5;
+                this.speedX = Math.random() * 2 - 1;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotSpeed = Math.random() * 0.02 - 0.01;
+                const colors = ['#ffb3c6', '#87CEFA', '#ffffff', '#ffc8dd'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.opacity = Math.random() * 0.5 + 0.3;
+            }
+            update() {
+                let dx = this.x - mouseX;
+                let dy = this.y - mouseY;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance < 150) {
+                    let force = (150 - distance) / 150;
+                    this.x += (dx / distance) * force * 8;
+                    this.y += (dy / distance) * force * 8;
+                }
+                this.y += this.speedY;
+                this.x += Math.sin(this.y * 0.01) * 1.5 + this.speedX;
+                this.rotation += this.rotSpeed;
+                if (this.y > petalCanvas.height + 20) {
+                    this.y = -20;
+                    this.x = Math.random() * petalCanvas.width;
+                }
+            }
+            draw() {
+                petalCtx.save();
+                petalCtx.translate(this.x, this.y);
+                petalCtx.rotate(this.rotation);
+                petalCtx.globalAlpha = this.opacity;
+                petalCtx.fillStyle = this.color;
+                petalCtx.beginPath();
+                petalCtx.ellipse(0, 0, this.size, this.size / 2, 0, 0, Math.PI * 2);
+                petalCtx.fill();
+                petalCtx.restore();
+            }
+        }
+
+        for (let i = 0; i < 40; i++) { petals.push(new Petal()); }
+
+        function animatePetals() {
+            petalCtx.clearRect(0, 0, petalCanvas.width, petalCanvas.height);
+            petals.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animatePetals);
+        }
+        animatePetals();
+
+        let secretTimeout;
+        secretText.addEventListener('click', () => {
+            clearTimeout(secretTimeout);
+            secretText.innerText = '😊';
+            secretText.style.textShadow = '0 0 30px rgba(255, 200, 0, 0.8)';
+            hintText.style.opacity = '0';
+            secretTimeout = setTimeout(() => {
+                secretText.innerText = '^^';
+                secretText.style.textShadow = '0 0 20px rgba(0, 150, 255, 0.8), 0 0 40px rgba(0, 150, 255, 0.4)';
+            }, 2000);
+        });
+
+        const songsData = {
+            1: { title: "ocean eyes", cover: "cover2.jpg", audio: "song3.mp3", lyrics: [
+                { time: 0, text: "..." }, { time: 7.0, text: "..." }, { time: 13.16, text: "I've been watchin' you for some time" },
+                { time: 19.95, text: "Can't stop starin' at those ocean eyes" }, { time: 26.42, text: "Burning cities and napalm skies" },
+                { time: 33.19, text: "Fifteen flares inside those ocean eyes" }, { time: 39.27, text: "Your ocean eyes" },
+                { time: 42.17, text: "No fair" }, { time: 49.01, text: "You really know how to make me cry" },
+                { time: 51.41, text: "When you give me those ocean eyes" }, { time: 55.35, text: "I'm scared" },
+                { time: 62.30, text: "I've never fallen from quite this high" }, { time: 64.87, text: "Fallin' into your ocean eyes" },
+                { time: 68.87, text: "Those ocean eyes" }, { time: 72.83, text: "I've been walkin' through a world gone blind" },
+                { time: 79.54, text: "Can't stop thinkin' of your diamond mind" }, { time: 86.12, text: "Careful creature made friends with time" },
+                { time: 92.49, text: "He left her lonely with a diamond mind" }, { time: 98.72, text: "And those ocean eyes" },
+                { time: 101.64, text: "No fair" }, { time: 108.56, text: "You really know how to make me cry" },
+                { time: 111.27, text: "When you give me those ocean eyes" }, { time: 114.97, text: "I'm scared" },
+                { time: 121.70, text: "I've never fallen from quite this high" }, { time: 124.44, text: "Fallin' into your ocean eyes" },
+                { time: 128.55, text: "Those ocean eyes" }, { time: 135.0, text: "..." }
+            ]},
+            2: { title: "BITTERSUITE", cover: "cover1.jpg", audio: "song2.mp3", lyrics: [
+                { time: 0, text: "..." }, { time: 14.46, text: "I can't fall in love with you" },
+                { time: 20.0, text: "..." }, { time: 25.65, text: "I've been overseas" },
+                { time: 28.78, text: "I've been havin' dreams" }, { time: 31.88, text: "You were in the foyer" },
+                { time: 35.17, text: "I was on my knees" }, { time: 38.27, text: "Outside of my body" },
+                { time: 41.67, text: "Watchin' from above" }, { time: 44.72, text: "I see the way you want me" },
+                { time: 47.71, text: "I wanna be the one, oh" }, { time: 53.26, text: "But I gotta be careful" },
+                { time: 56.35, text: "Gotta watch what I say" }, { time: 59.48, text: "God, I hope it all goes away" },
+                { time: 64.36, text: "'Cause I can't fall in love with you" }, { time: 76.99, text: "No matter how bad that I want to" },
+                { time: 90.0, text: "..." }, { time: 111.25, text: "I don't need to breathe when you look at me, all I see is green" },
+                { time: 115.53, text: "And I think that we're in between everything I've seen" }, { time: 119.28, text: "In my dream, have it once a week, can't land on my feet" },
+                { time: 123.07, text: "Can't sleep, have you underneath all of my beliefs" }, { time: 126.96, text: "Keep it brief" },
+                { time: 130.57, text: "I'll wait in the suite" }, { time: 134.16, text: "Keep me off my feet, mm" },
+                { time: 139.56, text: "You seem so paranoid" }, { time: 143.16, text: "I'm looking at the boys" },
+                { time: 147.02, text: "I've never filled the void" }, { time: 151.50, text: "Out of spite" },
+                { time: 154.74, text: "You seem so paralyzed" }, { time: 158.55, text: "It's so romanticized" },
+                { time: 162.45, text: "If this is how I die" }, { time: 166.59, text: "That's alright" },
+                { time: 168.33, text: "I've been overseas" }, { time: 172.22, text: "I don't need to breathe when you look at me, all I see is green" },
+                { time: 176.84, text: "And I think that we're in between everything I've seen" }, { time: 180.51, text: "In my dream, have it once a week, can't land on my feet" },
+                { time: 184.18, text: "And I've been overseas (can't sleep)" }, { time: 185.38, text: "Have you underneath all of my beliefs" },
+                { time: 188.32, text: "Keep it brief (so brief)" }, { time: 191.43, text: "I'll see you in the suite (in the suite)" },
+                { time: 195.52, text: "We can be discrete (ah)" }, { time: 199.12, text: "But I've been overseas" },
+                { time: 203.09, text: "And I've been havin' dreams" }, { time: 206.82, text: "L'amour de ma vie" },
+                { time: 210.73, text: "Love so bittersweet, mm" }, { time: 214.87, text: "Open up the door for me" },
+                { time: 219.05, text: "For me" }, { time: 225.0, text: "..." }
+            ]},
+            3: { title: "L'AMOUR DE MA VIE", cover: "cover1.jpg", audio: "song1.mp3", lyrics: [
+                { time: 0, text: "..." }, { time: 1.33, text: "I wish you the best for the rest of your life" },
+                { time: 6.10, text: "Felt sorry for you when I looked in your eyes" }, { time: 11.17, text: "But I need to confess, I told you a lie" },
+                { time: 19.67, text: "I said you" }, { time: 26.48, text: "You were the love of my life" },
+                { time: 35.50, text: "The love of my life" }, { time: 40.55, text: "Did I break your heart?" },
+                { time: 45.60, text: "Did I waste your time?" }, { time: 50.92, text: "I tried to be there for you" },
+                { time: 56.76, text: "Then you tried to break mine" }, { time: 63.17, text: "It isn't asking for a lot for an apology" },
+                { time: 67.94, text: "For making me feel like it'd kill you if I tried to leave" }, { time: 73.24, text: "You said you'd never fall in love again because of me" },
+                { time: 78.31, text: "Then you moved on immediately (bum, bum, bum)" }, { time: 82.0, text: "..." },
+                { time: 86.29, text: "But I wish you the best for the rest of your life (rest of your life)" }, { time: 91.61, text: "Felt sorry for you when I looked in your eyes" },
+                { time: 96.92, text: "But I need to confess, I told you a lie (told you a lie)" }, { time: 105.15, text: "When I said you (I said you)" },
+                { time: 111.79, text: "You were the love of my life" }, { time: 120.80, text: "The love of my life" },
+                { time: 126.40, text: "So you found her, now go fall in love (go fall in love)" }, { time: 131.69, text: "Just like we were if I ever was (if I ever was)" },
+                { time: 137.02, text: "It's not my fault, I did what I could (did what I could)" }, { time: 142.34, text: "You made it so hard like I knew you would" },
+                { time: 150.30, text: "Thought I was depressed or losing my mind" }, { time: 155.61, text: "My stomach upset almost all of the time" },
+                { time: 160.88, text: "But after I left, it was obvious why (oh), mm" }, { time: 169.13, text: "Because for you, you" },
+                { time: 178.97, text: "I was the love of your life, mm" }, { time: 184.75, text: "But you were not mine (but you were not mine)" },
+                { time: 190.87, text: "It isn't asking for a lot for an apology" }, { time: 195.95, text: "For making me feel like it'd kill you if I tried to leave" },
+                { time: 201.25, text: "You said you'd never fall in love again because of me" }, { time: 206.56, text: "Then you moved on, then you moved on" },
+                { time: 212.66, text: "Then you moved on, then you moved on" }, { time: 219.30, text: "Then you moved on, then you moved on" },
+                { time: 225.0, text: "..." }, { time: 241.67, text: "Ooh" }, { time: 244.09, text: "You wanted to keep it" },
+                { time: 247.29, text: "Like somethin' you found" }, { time: 250.74, text: "'Til you didn't need it" },
+                { time: 255.69, text: "But you should've seen it" }, { time: 258.89, text: "The way it went down" },
+                { time: 262.34, text: "Wouldn't believe it" }, { time: 267.72, text: "Wanna know what I told her" },
+                { time: 270.89, text: "With her hand on my shoulder?" }, { time: 274.09, text: "You were so mediocre" },
+                { time: 277.53, text: "And we're so glad it's over now" }, { time: 285.50, text: "It's over now" },
+                { time: 291.88, text: "It's over now" }, { time: 298.78, text: "It's over now" },
+                { time: 306.24, text: "Camera, caught on camera" }, { time: 312.34, text: "The girl's on camera" },
+                { time: 315.00, text: "Your girl's a fan of-" }, { time: 319.19, text: "Miss me, say you miss me" },
+                { time: 325.05, text: "It's such a pity" }, { time: 328.22, text: "We're both so pretty" },
+                { time: 335.0, text: "..." }
+            ]}
+        };
+
+        const startBtn = document.getElementById('start-btn');
+        const backBtn = document.getElementById('back-btn');
+        const blackout = document.getElementById('blackout');
+        const mainContent = document.getElementById('main-content');
+        const video = document.getElementById('bg-video');
+        const songMenu = document.getElementById('song-menu');
+        const playerScreen = document.getElementById('player-screen');
+        const listenBtn = document.getElementById('listen-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const playerCover = document.getElementById('player-cover');
+        const playerTitle = document.getElementById('player-title');
+        const lyricsText = document.getElementById('lyrics-text');
+        const vid1 = document.getElementById('vid1');
+        const vid2 = document.getElementById('vid2');
+        const vid3 = document.getElementById('vid3');
+        const progressBar = document.getElementById('progress-bar');
+        const currentTimeDisplay = document.getElementById('current-time');
+        const durationTimeDisplay = document.getElementById('duration-time');
+        const waveCanvas = document.getElementById('wave-canvas');
+        const waveCtx = waveCanvas.getContext('2d');
+
+        let selectedSongId = null;
+        let currentLyricsData = [];
+        let currentLineIndex = -1;
+        let currentAudioObj = null;
+        let waveAnimationId = null;
+        let isPlaying = false;
+        let textUpdateTimeout = null;
+
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return "0:00";
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        function updateLyricsText(currentTime, immediate = false) {
+            if (!currentLyricsData || currentLyricsData.length === 0) return;
+            let newLineIndex = -1;
+            for (let i = 0; i < currentLyricsData.length; i++) {
+                if (currentTime >= currentLyricsData[i].time) {
+                    newLineIndex = i;
+                } else {
+                    break;
+                }
+            }
+            if (newLineIndex !== currentLineIndex && newLineIndex !== -1) {
+                currentLineIndex = newLineIndex;
+                clearTimeout(textUpdateTimeout);
+                
+                if (immediate) {
+                    lyricsText.textContent = currentLyricsData[currentLineIndex].text;
+                    lyricsText.style.opacity = '1';
+                } else {
+                    lyricsText.style.opacity = '0';
+                    textUpdateTimeout = setTimeout(() => {
+                        lyricsText.textContent = currentLyricsData[currentLineIndex].text;
+                        lyricsText.style.opacity = '1';
+                    }, 300);
+                }
+            }
+        }
+
+        function drawWave() {
+            waveAnimationId = requestAnimationFrame(drawWave);
+            waveCanvas.width = waveCanvas.clientWidth;
+            waveCanvas.height = waveCanvas.clientHeight;
+            const width = waveCanvas.width;
+            const height = waveCanvas.height;
+            waveCtx.clearRect(0, 0, width, height);
+            if (isPlaying) {
+                const bars = 40;
+                const barWidth = width / bars;
+                const time = Date.now() * 0.003;
+                waveCtx.fillStyle = 'rgba(0, 191, 255, 0.6)';
+                waveCtx.shadowBlur = 10;
+                waveCtx.shadowColor = '#00BFFF';
+                for (let i = 0; i < bars; i++) {
+                    let waveHeight = Math.abs(Math.sin(time + i * 0.3) * Math.cos(time * 0.5 + i * 0.1)) * height * 0.8;
+                    if (waveHeight < 2) waveHeight = 2;
+                    const x = i * barWidth;
+                    const y = (height - waveHeight) / 2;
+                    waveCtx.beginPath();
+                    waveCtx.roundRect(x + 2, y, barWidth - 4, waveHeight, 4);
+                    waveCtx.fill();
+                }
+            }
+        }
+        drawWave();
+
+        progressBar.addEventListener('input', () => {
+            if (currentAudioObj) {
+                currentAudioObj.currentTime = progressBar.value;
+                updateLyricsText(progressBar.value, true);
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            mainContent.style.opacity = '0'; 
+            blackout.style.opacity = '1';
+            setTimeout(() => {
+                video.pause(); 
+                petalCanvas.style.opacity = '0';
+                blackout.style.display = 'none';
+                songMenu.classList.add('active'); 
+                backBtn.classList.add('show');
+            }, 2000); 
+        });
+
+        backBtn.addEventListener('click', () => {
+            songMenu.classList.remove('active');
+            backBtn.classList.remove('show');
+            blackout.style.opacity = '1';
+            setTimeout(() => {
+                document.querySelectorAll('.song-card').forEach(card => card.classList.remove('selected'));
+                document.getElementById('listen-btn-container').classList.remove('show');
+                selectedSongId = null;
+                blackout.style.display = 'none';
+                blackout.style.opacity = '0';
+                mainContent.style.opacity = '1';
+                video.play();
+                petalCanvas.style.opacity = '1';
+            }, 1000);
+        });
+
+        function selectSong(element, songId) {
+            document.querySelectorAll('.song-card').forEach(card => card.classList.remove('selected'));
+            element.classList.add('selected');
+            selectedSongId = songId;
+            document.getElementById('listen-btn-container').classList.add('show');
+        }
+
+        listenBtn.addEventListener('click', () => {
+            if (!selectedSongId) return;
+            const song = songsData[selectedSongId];
+            currentLyricsData = song.lyrics;
+            currentLineIndex = -1; 
+            playerCover.src = song.cover;
+            playerTitle.textContent = song.title;
+            [vid1, vid2, vid3].forEach(v => { v.pause(); v.classList.remove('active'); });
+            if (selectedSongId === 1) { vid1.currentTime = 0; vid1.play(); vid1.classList.add('active'); }
+            else if (selectedSongId === 2) { vid2.currentTime = 0; vid2.play(); vid2.classList.add('active'); }
+            else if (selectedSongId === 3) { vid3.currentTime = 0; vid3.play(); vid3.classList.add('active'); }
+            if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; }
+            currentAudioObj = new Audio(song.audio);
+            lyricsText.textContent = ""; 
+            lyricsText.style.opacity = '0';
+            progressBar.value = 0;
+            currentTimeDisplay.textContent = "0:00";
+            currentAudioObj.onloadedmetadata = () => {
+                progressBar.max = currentAudioObj.duration;
+                durationTimeDisplay.textContent = formatTime(currentAudioObj.duration);
+            };
+            songMenu.classList.remove('active');
+            backBtn.classList.remove('show');
+            setTimeout(() => playerScreen.classList.add('active'), 800);
+            currentAudioObj.play().then(() => {
+                isPlaying = true;
+                currentAudioObj.addEventListener('timeupdate', () => {
+                    const currentTime = currentAudioObj.currentTime;
+                    progressBar.value = currentTime;
+                    currentTimeDisplay.textContent = formatTime(currentTime);
+                    updateLyricsText(currentTime, false);
+                });
+            });
+        });
+
+        stopBtn.addEventListener('click', () => {
+            isPlaying = false;
+            if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj.currentTime = 0; }
+            [vid1, vid2, vid3].forEach(v => { v.pause(); v.currentTime = 0; v.classList.remove('active'); });
+            playerScreen.classList.remove('active');
+            lyricsText.textContent = "";
+            lyricsText.style.opacity = '0';
+            currentLineIndex = -1;
+            progressBar.value = 0;
+            setTimeout(() => {
+                songMenu.classList.add('active');
+                backBtn.classList.add('show');
+            }, 800);
+            document.querySelectorAll('.song-card').forEach(card => card.classList.remove('selected'));
+            document.getElementById('listen-btn-container').classList.remove('show');
+            selectedSongId = null;
+        });
+    </script>
+</body>
+</html>
